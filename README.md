@@ -184,3 +184,35 @@ The weight files `weights_epoch_exx_800` and `weights_epoch_mp2_800`, `nn_lmf.py
 - Python 3
 - NumPy
 - TensorFlow
+
+## 🧩 4. Weights and Biases
+
+The `weights_and_biases/` directory contains the trained network parameters (weights and biases) of the three functionals of the paper, one folder per functional:
+
+| Folder | Functional | Files |
+|--------|------------|-------|
+| `DLDH26n/` | doubly local double hybrid: local exact exchange (n-LMF) and local MP2 correlation (n-LMF) | `weights_epoch_exx_100`, `weights_epoch_mp2_100` |
+| `DL2DH/` | DL²DH: one n-LMF for exchange, PT2 admixture derived from it (TODO: describe) | `weights_epoch_exx_<epoch>` |
+| `LDH/` | local double hybrid: local exact exchange (n-LMF), global PT2 admixture c<sub>PT2</sub> | `weights_epoch_exx_<epoch>` |
+
+All three functionals:
+
+- use PBE60 orbitals (60 % HF + 40 % PBE exchange, PBE correlation), PBE exchange and B97 correlation (B97c)
+- were trained on W4-17, BH76 and the GMTKN55 diet set (section 2): 800 epochs on grid 1, B97c (and c<sub>PT2</sub> for LDH) fitted on the full GMTKN55, 100 further epochs on grid 1, then fine tuned on the TBM_G4 grid
+- contain no dispersion correction (no D4)
+
+### File format
+
+Each file is a single column text file (one value per line, TurboMole format):
+
+- `exx` file: weights and biases of the shared hidden layers, followed by the output weights and bias of the exchange LMF f<sub>x</sub>
+- `mp2` file (DLDH26n only): the same hidden layers, followed by the output weights and bias of the MP2 LMF f<sub>MP2</sub>
+
+Network: 7 inputs (ρ<sub>α</sub>, ρ<sub>β</sub>, γ<sub>αα</sub>, γ<sub>αβ</sub>, γ<sub>ββ</sub>, τ<sub>α</sub>, τ<sub>β</sub>, signed log transformed), 3 hidden layers with 128 GELU units, sigmoid output.
+The files are read by `nn_lmf.py` (evaluation) and `model_creator.py` (training restart).
+
+The B97c coefficients (and c<sub>PT2</sub> for LDH) are not stored in the weight files; they are listed in `parameters.txt` in each folder.
+
+## 💬 Acknowledgements
+
+The scripts and comments were refined with the assistance of AI tools (ChatGPT, Claude) to improve clarity and readability.
