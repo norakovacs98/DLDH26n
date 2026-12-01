@@ -66,3 +66,58 @@ python coulomb_densities.py --auxbasis def2-qzvpp-ri --grid tbm
 - NumPy
 - SciPy
 - PySCF
+
+
+
+## 📊 3. Evaluation
+
+This part performs the post-SCF evaluation of the trained functionals on the benchmark test sets.
+EXX and MP2 are **not** recomputed: the exact exchange and MP2 correlation energy densities are read from the grid files of the orbital generation stage (section 1). Only the neural network, the semilocal parts and the grid integrals are evaluated, so each molecule takes seconds to minutes on a single CPU.
+
+### `evaluate_functional.py`
+
+Main script, one molecule per run. It
+
+- reads the precomputed grid data of one molecule (`*_grid.txt`, `*_weights.txt`, `*_energies.txt`)
+- evaluates the two local mixing functions f<sub>x</sub> and f<sub>MP2</sub> with the trained network (`nn_lmf.py`), spin symmetrized
+- computes PBE exchange and B97 correlation on the grid (`dft.py`)
+- combines everything into the doubly local double hybrid and integrates it:
+
+```
+e_xc = (1 - f_x) e_x^PBE + f_x e_x^HF + (1 - f_MP2) e_c^B97 + f_MP2 e_c^MP2
+E_tot = E_bare + ∫ e_xc dr
+```
+
+where `E_bare` is the PBE60 SCF energy without its exchange-correlation part.
+
+It calls:
+
+- **`nn_lmf.py`**: builds the network (7 semilocal input features, 3 hidden layers of 128 GELU units, 2 sigmoid outputs) and loads the trained weights and biases of the n-LMFs
+- **`dft.py`**: semilocal exchange-correlation energy densities in TensorFlow: PBE exchange and B95/B97 correlation (with the chosen parameters), plus the full local hybrid expression used in training
+
+### Output per molecule
+
+| File | Content |
+|------|---------|
+| `energies_nn.csv` | `E_xc_NN`, `E_tot_NN`, `E_MP2_int` (one row appended per run) |
+| SLURM log | contains the line `E_tot(NN) : ...` |
+
+The total energies are then combined into reaction energies and compared with the reference values of each test set.
+
+### Example
+
+```bash
+python3 evaluate_functional.py \
+    --src_dir  /path/to/orbitals/density_jobs/BH76/nh3 \
+    --out_dir  /path/to/evaluation/density_jobs/BH76/nh3 \
+    --weights_base ./weights_epoch \
+    --weights_suffix 800
+```
+
+The weight files `weights_epoch_exx_800` and `weights_epoch_mp2_800`, `nn_lmf.py` and `dft.py` must be in the working directory.
+
+### Requirements
+
+- Python 3
+- NumPy
+- TensorFlow
